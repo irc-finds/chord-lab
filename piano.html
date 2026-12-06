@@ -305,15 +305,14 @@ footer { max-width: calc(1120px / var(--z, 1)); margin: 20px auto 0; font-size: 
 .k.b .dot { left: calc(50% - 3px); bottom: 24px; background: #cdbb94; }
 .k.inkey .dot { opacity: 0.85; }
 .k.tonic .dot { width: 9px; height: 9px; left: calc(50% - 4.5px); background: var(--accent-ink, #b2893a); opacity: 1; }
-.k.on.w { background: linear-gradient(180deg, #f1c35f 0%, #e5a93c 70%, #c98a22 100%); color: #2a1c05; }
-.k.on.b { background: linear-gradient(180deg, #d89a2e, #b97d1b 85%, #8a5a0f); color: #1d1304; }
-.k.on.root.w { background: linear-gradient(180deg, #f6a54e, #e0742a 75%, #b4551a); color: #2a1105; }
-.k.on.root.b { background: linear-gradient(180deg, #e8742e, #c85a1c 85%, #8f3d0e); color: #fff1e0; }
-.k.snd.w { background: linear-gradient(180deg, #f6e7b8, #ecd59a 80%, #d9bd78); }
-.k.snd.b { background: linear-gradient(180deg, #5a4a28, #7a6334 85%, #4f3f1c); }
+.k.on.w { background: linear-gradient(180deg, #e6d8ae, #d0bd8d 75%, #b9a574); color: #2a2210; }
+.k.on.b { background: linear-gradient(180deg, #8d7d55, #6f6040 85%, #4f4329); color: #f3ecd6; }
+.k.on.root.w { background: linear-gradient(180deg, #f1c35f 0%, #e5a93c 70%, #c98a22 100%); color: #2a1c05; }
+.k.on.root.b { background: linear-gradient(180deg, #d89a2e, #b97d1b 85%, #8a5a0f); color: #1d1304; }
+.k.snd { filter: brightness(1.13) saturate(1.1); }
 .k:active { filter: brightness(0.94); }
 .k.c4::after { content: ''; position: absolute; top: 4px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: #8b8068; }
-.k.split::before { content: ''; position: absolute; top: -10px; bottom: 0; left: -1px; width: 2px; background: var(--warn); z-index: 5; }
+.k.split::before { content: ''; position: absolute; top: -10px; bottom: 0; left: -1px; width: 2px; background: #b2893a; z-index: 5; }
 .hands { display: flex; gap: 12px; font-size: 12.5px; color: var(--muted); align-items: center; flex-wrap: wrap; }
 .hands b { color: var(--ink); font-weight: 600; font-family: var(--font-data); font-size: 12.5px; }
 .kb-hint { font-size: 12.5px; color: var(--muted); }
@@ -337,9 +336,10 @@ footer { max-width: calc(1120px / var(--z, 1)); margin: 20px auto 0; font-size: 
 .vcard .vb button:hover { border-color: var(--muted); }
 .vsvg-w { fill: #f3ecdb; stroke: #8b8068; stroke-width: 0.6; }
 .vsvg-b { fill: #232327; }
-.vsvg-on.w { fill: #e5a93c; }
-.vsvg-on.b { fill: #b97d1b; }
-.vsvg-on.r { fill: #e0742a; }
+.vsvg-on.w { fill: #cdb98a; }
+.vsvg-on.b { fill: #6f6040; }
+.vsvg-on.w.r { fill: #e5a93c; }
+.vsvg-on.b.r { fill: #b97d1b; }
 
 /* diatonic table */
 .dia { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -1758,7 +1758,7 @@ function splitFor(notes) {
   if (bestGap >= 5 && notes.length > 2 && at > 0) return notes[at];
   return notes[0] >= 48 ? notes[0] : notes[notes.length - 1] + 1;
 }
-let cands = [], current = null, litSet = new Set();
+let cands = [], current = null, litSet = new Set(), liveNext = '';
 function analyzeNow() {
   const ms = sortedSel();
   cands = ms.length >= 2 ? candidates(ms).slice(0, 6) : [];
@@ -1820,7 +1820,7 @@ function refresh(opts) {
   else if (current) {
     name.textContent = fmt(current);
     const r = current.root, bits = [noteList(ms)];
-    sub.textContent = bits.join('');
+    sub.textContent = bits.join('') + (liveNext ? '   →  next: ' + liveNext : '');
     const pcs = [...new Set(ms.map(m => mod12(m)))].sort((a, b) => mod12(a - r) - mod12(b - r));
     pcs.forEach(pc => {
       const d = mod12(pc - r), s = document.createElement('span'); s.className = 'tone' + (d === 0 ? ' r' : '');
@@ -2181,7 +2181,7 @@ function startPlay(parts, loop, song) {
     const mine = { pending: true }; pl = mine; setPlayLabels();
     prepare([...need.values()], () => {
       if (pl !== mine) return;
-      pl = { parts: flat, loop, song, idx: 0, rep: 0, hist: [], ei: 0, t0: ctx.currentTime + 0.12, lit: [], ended: false, endT: 0, cur: null };
+      pl = { parts: flat, loop, song, idx: 0, rep: 0, hist: [], ei: 0, t0: ctx.currentTime + 0.12, lit: [], ended: false, endT: 0, cur: null, pre: { sel: st.sel.slice(), rootPick: st.rootPick } };
       loadPass();
       if (st.bgPlay) routeOut(true);
       mediaSession(true);
@@ -2228,6 +2228,15 @@ function progDraw() {
     const step = Math.floor(tk / h.stepTicks) % h.len, key = h.idx + ':' + h.rep + ':' + ci + ':' + step;
     if (key !== lastUi) {
       lastUi = key;
+      const ck = h.idx + ':' + h.rep + ':' + ci;
+      if (ck !== pl.lastChord) {
+        pl.lastChord = ck;
+        const chs = h.p.chords, c0 = chs[ci];
+        let nx = chs[ci + 1];
+        if (!nx) { const np = pl.parts[h.rep + 1 < (pl.parts[h.idx].times || 1) ? h.idx : (h.idx + 1 < pl.parts.length ? h.idx + 1 : (pl.loop ? 0 : -1))]; nx = np ? np.p.chords[0] : null; }
+        liveNext = nx ? chipName(nx) : '';
+        if (c0) { st.sel = c0.notes.slice().sort((a, b) => a - b); st.rootPick = c0.root !== undefined ? c0.root : null; refresh({ keep: true }); }
+      }
       if (!pl.song) {
         document.querySelectorAll('#chips .chip').forEach((el, i) => el.classList.toggle('playing', i === ci));
         document.querySelectorAll('#pstrip .pbox').forEach(el => el.classList.toggle('hit', Number(el.dataset.i) === step));
@@ -2243,7 +2252,8 @@ function progDraw() {
   pl.raf = requestAnimationFrame(progDraw);
 }
 function stopPlay(natural) {
-  const was = pl; pl = null; lastUi = '';
+  const was = pl; pl = null; lastUi = ''; liveNext = '';
+  if (was && was.pre) { st.sel = was.pre.sel; st.rootPick = was.pre.rootPick; refresh({ keep: true }); }
   if (was) { clearInterval(was.timer); cancelAnimationFrame(was.raf); if (!natural && ctx) silenceAll(0.12); }
   document.querySelectorAll('#chips .chip.playing').forEach(el => el.classList.remove('playing'));
   document.querySelectorAll('#pstrip .pbox.hit').forEach(el => el.classList.remove('hit'));
