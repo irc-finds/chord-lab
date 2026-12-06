@@ -9,6 +9,8 @@ to the home screen and it opens like an app. The **Size** menu (80% by default o
 
 New ideas are tried at https://irc-finds.github.io/chord-lab/sandbox/ before they reach the main app. It keeps its own copy of your saved stuff.
 
+The sandbox has its own Piano page in the Chord Finder layout (keyboard on top, page buttons below), with **Import**: open a MIDI or Guitar Pro file and the guitar and bass are written for piano (chords in the right hand, bass in the left, the band's rhythm as the pattern), each section a progression and the whole thing a song.
+
 ## Songs
 
 - Open Guitar Pro files (3 to 8, .gpx, .gp) or MusicXML and play the whole song with its tabs, following along with a chord map.

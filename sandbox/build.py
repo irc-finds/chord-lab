@@ -46,4 +46,12 @@ synth = "\n".join([block(shell, "  const DEFAULT_ORDER", "  function freshProg()
 songs = ((SRC / "songs.html").read_text().replace("/*CL_SYNTH*/", synth).replace("/*CL_CHORD*/", (SRC / "chord.js").read_text())
          .replace("/*CL_FINDER*/", finder))
 (ROOT / "songs.html").write_text(page(songs, "songs"))
-print("built sandbox: index.html (home), finder.html, songs.html")
+
+piano_lib = (SRC / "piano.js").read_text()
+piano_lib = piano_lib[:piano_lib.index("if (typeof module !== 'undefined') module.exports")]
+piano_imp = (SRC / "pianoimport.js").read_text()
+piano_imp = piano_imp[:piano_imp.index("if (typeof module !== 'undefined') module.exports")]
+piano = ((SRC / "piano.html").read_text().replace("/*CHORD_ENGINE*/", (SRC / "chord.js").read_text())
+         .replace("/*FINDER*/", finder).replace("/*PIANO_LIB*/", piano_lib).replace("/*PIANOIMPORT*/", piano_imp))
+(ROOT / "piano.html").write_text(page(piano, "piano"))
+print("built sandbox: index.html (home), finder.html, songs.html, piano.html")

@@ -91,7 +91,7 @@ Explain changes in plain words, never ask him to run commands, and push the chan
 - `sandbox/` is a separate copy of the app, live at https://irc-finds.github.io/chord-lab/sandbox/ (GitHub doesn't let this
   session create a new repo, so it's a folder; it never touches the main pages). New ideas go here first; when Diego approves,
   port them into `src/`. Build with `python3 sandbox/build.py`; edit only `sandbox/src/`. Pages: `index.html` = home screen
-  (power-on screen, two keys: Songs and Chord Finder), `finder.html` = the Analyzer, `songs.html`.
+  (power-on screen, three keys: Songs, Chord Finder and Piano), `finder.html` = the Analyzer, `songs.html`.
 - Its saved data is separate: localStorage `chord-lab-sbx`, `chordlab-songs-sbx`, `chordlab-zoom-sbx`, IndexedDB `chordlab-library-sbx`.
   On first open each one starts from a copy of the main app's (main data is only read, never written).
 - Sandbox Chord Finder fits the screen (body height = 100dvh / zoom, nothing scrolls but the neck and the page area): neck left,
@@ -117,6 +117,18 @@ Explain changes in plain words, never ask him to run commands, and push the chan
   "452Hz", the import offers "Set A = 452 Hz".
   Tempo: each bar's tempo comes from `masterBar.tempoAutomations`; a change of ≥ 3 bpm from the start of the current block opens a
   new block (smaller drifts are ignored so a rit doesn't splinter). Riff names go A…Z, then AA, AB…
+- Piano in the sandbox (`sandbox/piano.html`, sources `sandbox/src/piano.html`, `piano.js` (copy of the main one), `pianoimport.js`; storage
+  `chord-lab-piano-sbx`, copied once from the main `chord-lab-piano`). Same engine as the main piano page but in the sandbox Chord Finder
+  format: keyboard across the top, amber screen left, page buttons + one page at a time on the right (`PAGES`, `goPage`, `#hash`); phones
+  get screen on top, Keys or a page in the middle, buttons along the bottom. Extra Import page: MIDI (`midiParse`, own reader: tempo,
+  time signatures, markers, tracks split per channel) and Guitar Pro (`gpToSong` on an alphaTab score, loaded lazily like the other GP
+  features; the file type is detected from the bytes, no `accept`). `autoSelect` picks the chord tracks (chordal ones, up to 3) and the bass
+  track; `transcribe(song, {chords, bass, follow, perPart}, lib)` makes piano progressions: blocks from markers / repeat signs / tempo or
+  meter changes (else every 4, 8 or 16 bars), a grid of 1-4 steps per count, a chord read per count with the chord engine (the last bass
+  note keeps ringing), runs of equal chords become chips (bars or counts), `autoVoice` voices them with voice leading and the bass note in
+  the left hand, and the band's rhythm becomes the bar pattern (B chord+bass, R chords, L bass, - rest). Identical sections share one
+  progression and are chained as a song. "Add" makes a folder named after the file, the progressions and a song. Test: `node tests/pianoimport.test.js`.
+  Not copied back to `src/` yet: Diego has to approve it first.
 - Tremolo bar (sandbox): a progression may carry `wb` (same length as `pat`; '-' none, 'v' scoop = starts down and comes back
   within ~⅓ count, 'd' dip and back, 'w' dive and hold) and `wbDepth` in half steps (1-6). Editor: "Tremolo bar" depth menu
   (Off removes `wb`) and a row of small `.wstep` boxes under the strums; `setPatBars`/`setMeter`/`setSub` resize `wb` with `pat`.

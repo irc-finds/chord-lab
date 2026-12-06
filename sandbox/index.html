@@ -78,7 +78,7 @@ html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
   padding-block: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-bottom, 0px)); display: grid; place-items: center; min-height: 100dvh; }
 a { color: inherit; }
-.unit { width: min(720px, 100%); display: grid; gap: 18px; padding: 22px 22px 20px; background: var(--surface); border: 1px solid var(--line); }
+.unit { width: min(960px, 100%); display: grid; gap: 18px; padding: 22px 22px 20px; background: var(--surface); border: 1px solid var(--line); }
 .unit .lcd { background-color: var(--lcd-bg); border: 1px solid var(--lcd-edge); border-radius: 3px; padding: 16px 18px 14px;
   background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px); box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.85);
   color: var(--lcd-ink); display: grid; gap: 4px; min-height: 104px; align-content: center; }
@@ -89,7 +89,7 @@ a { color: inherit; }
 .lcd .boot::after { content: "▍"; animation: blink 1s steps(1) infinite; margin-left: 2px; }
 .lcd.ready .boot::after { content: ""; }
 @keyframes blink { 50% { opacity: 0; } }
-.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .key { display: grid; gap: 6px; align-content: start; text-decoration: none; padding: 18px 18px 16px; min-height: 150px; border-radius: 4px;
   background: linear-gradient(180deg, var(--key-top), var(--key-bot)); border: 1px solid var(--key-edge); border-bottom-width: 4px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); color: var(--key-ink); opacity: 0.35; pointer-events: none; transition: opacity 0.4s; }
@@ -102,7 +102,7 @@ a { color: inherit; }
 .key .last { font-family: var(--font-data); font-size: 11.5px; color: var(--root); }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; font-size: 12.5px; color: var(--muted); }
 .foot .tag { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--warn); }
-@media (max-width: 560px) { .keys { grid-template-columns: 1fr; } .key { min-height: 0; } .lcd .big { font-size: 28px; } }
+@media (max-width: 760px) { .keys { grid-template-columns: 1fr; } .key { min-height: 0; } .lcd .big { font-size: 28px; } }
 @media (prefers-reduced-motion: reduce) { .lcd .boot::after { animation: none; } .key { transition: none; } }
 /* the app bar: Songs | Analyzer switch, shared by both pages */
 body { zoom: var(--z, 1); padding-left: calc(max(16px, env(safe-area-inset-left, 0px)) / var(--z, 1)) !important; padding-right: calc(max(16px, env(safe-area-inset-right, 0px)) / var(--z, 1)) !important; }
@@ -199,6 +199,12 @@ body { padding-left: max(16px, env(safe-area-inset-left, 0px)) !important; paddi
       <span>Tap frets to name chords in any tuning, find shapes, build progressions and whole songs.</span>
       <span class="last" id="last-finder"></span>
     </a>
+    <a class="key" href="piano.html">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M9 4v16M15 4v16"/><path d="M7 4v9M11.5 4v9M12.5 4v9M17 4v9" stroke-width="3"/></svg>
+      <b>Piano</b>
+      <span>Name chords on a keyboard, find voicings, build progressions, import a MIDI or Guitar Pro file as piano.</span>
+      <span class="last" id="last-piano"></span>
+    </a>
   </div>
   <div class="foot"><span><span class="tag">Sandbox</span> · new ideas get tried here first. Your saved stuff here is a separate copy.</span><a href="../">Main app ↗</a></div>
 </main>
@@ -221,6 +227,10 @@ body { padding-left: max(16px, env(safe-area-inset-left, 0px)) !important; paddi
       var bits = []; if (n) bits.push(n + ' progression' + (n === 1 ? '' : 's')); if (s) bits.push(s + ' song' + (s === 1 ? '' : 's'));
       document.getElementById('last-finder').textContent = bits.join(' · ');
     }
+  } catch (e) {}
+  try {
+    var pp = JSON.parse(localStorage.getItem('chord-lab-piano-sbx') || localStorage.getItem('chord-lab-piano') || 'null');
+    if (pp) { var a = (pp.progs || []).length; if (a) document.getElementById('last-piano').textContent = a + ' progression' + (a === 1 ? '' : 's'); }
   } catch (e) {}
 })();
 </script>
