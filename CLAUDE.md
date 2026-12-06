@@ -56,6 +56,20 @@ Explain changes in plain words, never ask him to run commands, and push the chan
 - Analyzer layout: `.lab` is two columns, the board on the left and `.desk` on the right. On wide screens the board is sticky
   (scrolls inside itself if the screen is short) and the chord readout is sticky at the top of `.desk`, so fretting never moves the
   readout. At ≤ 860px `.desk` is `display: contents` and the grid areas order the panels (readout sticky on top, then the board).
+- `piano.html` — Piano Chord Lab, a separate app from the guitar pages (third tab in the app bar). Sources: `src/piano.html`
+  (CSS reused from shell.html + piano CSS, markup, UI script) and `src/piano.js` (pure library, also a Node module; build.py inlines
+  it at `/*PIANO_LIB*/` after cutting its `module.exports` line, along with `/*CHORD_ENGINE*/` and `/*FINDER*/`). Tests: `node tests/piano.test.js`.
+  State in localStorage `chord-lab-piano` (`st`: `sel` MIDI notes, `split` 'auto' or lowest right-hand note, `spell` key of `PC_NAMES`,
+  `reach` hand span in semitones 12/14/16/19, `inst`, `fx`, `soundPresets`, `key`, `saved` voicings, `prog`/`progs`/`progFolders`/`arr`/`arrs`).
+  Library: `buildVoicings(spec)` (spec from `parseChordName`) gives voicings {kind, tag closed|open|jazz, lh, rh, notes, split}; `handProblem` +
+  `handWarning` drive the octopus strip (`#octo`, same copy style, "That chord isn't playable"); `autoVoice` does voice leading;
+  `diatonicChords` + `romanNumeral` the Key panel. A chip is {notes, split, root, bass?, beats|bars}; a progression {chords, sub, pat, bpm,
+  loop, meter, pedal, bass: written|root|octave|fifth, swing, human}. Pattern letters `-BLRX1-6TS` (S = stop/lift pedal). `progEvents` turns one
+  pass into ticks (480 per quarter; x/8 meters count the eighth) and is used by both the live scheduler (`startPlay`, `progTick`, look-ahead on
+  the audio clock, 4 s when hidden) and `progToMidi` (Standard MIDI File, format 1). Sound: `synthNote` renders each note once into a buffer
+  (32 kHz, cached, `prepare()` renders in slices before play); organ and pad are loops with a gain envelope. Pedals: drive, tone, chorus,
+  tremolo, echo, reverb in a reorderable chain; `TRIM` evens out loudness per instrument (5-note chord RMS about 0.25 before the master).
+  Same iPhone/background-play audio handling as the Analyzer (`withAudio`, `routeOut`).
 - `songs.html` — Songs (the former Guitar Pro trial, approved and ported). Reads GP3–8/GPX/MusicXML with alphaTab 1.8.4 from
   jsDelivr and plays every track through the Analyzer's synth and rigs (build.py copies those code blocks out of shell.html,
   so keep the marker lines it slices on: `const DEFAULT_ORDER`, `function freshProg()`, `const pct = v =>`, `function soundChanged()`,
@@ -157,11 +171,12 @@ Never edit `index.html`, `songs.html` or `dsharp-chart.html` directly: they're g
 - `src/chord.js` — chord naming: `analyze(root, pcs, bass)`, `candidates(midis)`, `formatName(a, nm)`.
 - `src/finder.js` — `parseChordName(text)` and `findVoicings(tuning, maxFret, spec)`. It also works as a Node module.
 - `src/songs.html` — the Songs page (`/*CL_SYNTH*/`, `/*CL_CHORD*/`, `/*CL_FINDER*/` placeholders).
+- `src/piano.html`, `src/piano.js` — the Piano page and its library.
 - `src/appbar.html` — app bar pieces (`APPBAR_HEAD`, `APPBAR_CSS`, `APPBAR_NAV`).
 - `src/dsharp-chart.html` — the D# chart.
 
 Test before pushing:
-- `node tests/finder.test.js` checks chord-name reading and the voicing search.
+- `node tests/finder.test.js` checks chord-name reading and the voicing search; `node tests/piano.test.js` checks the piano voicings, patterns, MIDI file and sounds.
 - For interface changes, load `index.html` with Playwright, using phone and desktop sizes, and check for page errors.
 
 ## Rules he asked for

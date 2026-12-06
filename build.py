@@ -45,4 +45,11 @@ songs = ((SRC / "songs.html").read_text().replace("/*CL_SYNTH*/", synth).replace
          .replace("/*CL_FINDER*/", finder))
 (ROOT / "songs.html").write_text(page(songs, "songs"))
 (ROOT / "dsharp-chart.html").write_text(page((SRC / "dsharp-chart.html").read_text()))
-print("built index.html, songs.html and dsharp-chart.html")
+
+# Piano: its own page, with the same chord naming and name finder plus the piano library
+piano_lib = (SRC / "piano.js").read_text()
+piano_lib = piano_lib[:piano_lib.index("if (typeof module !== 'undefined') module.exports")]
+piano = ((SRC / "piano.html").read_text().replace("/*CHORD_ENGINE*/", (SRC / "chord.js").read_text())
+         .replace("/*FINDER*/", finder).replace("/*PIANO_LIB*/", piano_lib))
+(ROOT / "piano.html").write_text(page(piano, "piano"))
+print("built index.html, songs.html, piano.html and dsharp-chart.html")
