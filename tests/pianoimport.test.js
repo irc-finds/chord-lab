@@ -76,3 +76,20 @@ const gsel = I.autoSelect(gs); const gr = I.transcribe(gs, { chords: gsel.chords
 assert(!gr.error, gr.error); assert.strictEqual(gr.parts[0].name, 'Intro'); assert.strictEqual(gr.parts[0].p.chords.length, 4);
 assert.strictEqual(I.midiParse(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])).error, 'This is not a MIDI file.');
 console.log('all piano import tests passed');
+
+// ---- Hookpad ----
+(async () => {
+  const fs = require('fs'), P = require('../sandbox/src/pianoimport.js'), assert = require('assert');
+  const fx = 'tests/fixtures/right-place.hookpad';
+  const u8 = new Uint8Array(fs.readFileSync(fx)), ents = P.zipEntries(u8), pj = ents.find(e => e.name === 'project.json');
+  assert(pj, 'zip has project.json');
+  const proj = JSON.parse(Buffer.from(await P.zipRead(u8, pj)).toString('utf8')), song = P.hookpadToSong(proj);
+  assert(!song.error); assert.strictEqual(Math.round(song.bars[0].tempo), 123);
+  assert.deepStrictEqual(song.bars.slice(0, 3).map(b => b.num + '/' + b.den), ['2/4', '4/4', '4/4']);
+  const pcs = t => [...new Set(song.tracks[0].notes.filter(n => n.t === t).map(n => n.m % 12))].sort((a, b) => a - b).join(',');
+  assert.strictEqual(pcs(960), '0,4,7'); assert.strictEqual(pcs(2880), '0,1,5,8'); // 6.5 anticipation lands on count 7      // C major (borrowed from mixolydian)
+  assert.strictEqual(song.tracks[1].notes[1].m % 12, 1);
+  assert.strictEqual(pcs(3840), '0,3,7,10');  // C minor 7, first inversion
+  assert.strictEqual(song.tracks[1].notes[2].m % 12, 3); // bass note of the inversion is Eb
+  console.log('hookpad ok');
+})().catch(e => { console.error(e); process.exit(1); });

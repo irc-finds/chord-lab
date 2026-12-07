@@ -123,6 +123,84 @@ function gpToSong(score) {
   return { title: score.title || '', artist: score.artist || '', ppq: TPQ, bars, tracks };
 }
 
+// ---- Hookpad (.hookpad = zip with project.json; melody in scale degrees, chords as degree + type) -> song ----
+function zipEntries(u8) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); let e = u8.length - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) return [];
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const out = [];
+  for (let i = 0; i < n && p + 46 <= u8.length && dv.getUint32(p, true) === 0x02014b50; i++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    let name = ''; for (let k = 0; k < nl; k++) name += String.fromCharCode(u8[p + 46 + k]);
+    out.push({ name, method, csize, off }); p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+async function zipRead(u8, ent) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), o = ent.off;
+  const start = o + 30 + dv.getUint16(o + 26, true) + dv.getUint16(o + 28, true), raw = u8.subarray(start, start + ent.csize);
+  if (ent.method === 0) return raw;
+  if (typeof DecompressionStream !== 'undefined') {
+    const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(raw); w.close();
+    return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+  }
+  return new Uint8Array(require('zlib').inflateRawSync(Buffer.from(raw)));
+}
+const HP_SCALES = { major: [0, 2, 4, 5, 7, 9, 11], ionian: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], aeolian: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10], lydian: [0, 2, 4, 6, 7, 9, 11], mixolydian: [0, 2, 4, 5, 7, 9, 10], locrian: [0, 1, 3, 5, 6, 8, 10], harmonicminor: [0, 2, 3, 5, 7, 8, 11], melodicminor: [0, 2, 3, 5, 7, 9, 11], harmonicmajor: [0, 2, 4, 5, 7, 8, 11] };
+function hpScale(name) { return HP_SCALES[String(name || 'major').toLowerCase().replace(/[^a-z]/g, '')] || HP_SCALES.major; }
+function hpPc(name) { const m = /^([A-Ga-g])([#b♯♭]*)/.exec(String(name || 'C')); if (!m) return 0; let pc = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1].toUpperCase()]; for (const c of m[2]) pc += (c === '#' || c === '♯') ? 1 : -1; return ((pc % 12) + 12) % 12; }
+// pitch of scale degree d (1-based, may exceed 7) in a scale with tonic pc, as semitones above the tonic
+function hpDeg(sc, d) { const i = d - 1, o = Math.floor(i / 7); return sc[((i % 7) + 7) % 7] + 12 * o; }
+function hookpadToSong(proj) {
+  const PPQ = 480, tk = b => Math.round((b - 1) * PPQ);
+  const keys = (proj.keys && proj.keys.length ? proj.keys : [{ beat: 1, scale: 'major', tonic: 'C' }]).slice().sort((a, b) => a.beat - b.beat);
+  const keyAt = b => { let k = keys[0]; keys.forEach(x => { if (x.beat <= b + 1e-6) k = x; }); return k; };
+  const melody = [], chordNotes = [], bassNotes = [];
+  (proj.notes || []).forEach(n => {
+    if (n.isRest) return;
+    const k = keyAt(n.beat), sc = hpScale(k.scale), m = /^([b#]*)(\d)$/.exec(String(n.sd)); if (!m) return;
+    let acc = 0; for (const c of m[1]) acc += c === '#' ? 1 : -1;
+    const midi = 60 + hpPc(k.tonic) + hpDeg(sc, Number(m[2])) + acc + 12 * (n.octave || 0);
+    melody.push({ t: tk(n.beat), d: Math.max(30, Math.round(n.duration * PPQ)), m: midi, v: 0.8 });
+  });
+  (proj.chords || []).forEach(c => {
+    if (c.isRest) return;
+    const k = keyAt(c.beat), tonic = hpPc(k.tonic);
+    let sc = hpScale(c.borrowed || k.scale), root = Number(c.root) || 1, base = hpDeg(sc, root), deg = null;
+    let third = null;
+    if (c.applied) { // secondary chord: built on the 5th (or 7th) above the chosen degree of the key
+      const target = hpDeg(hpScale(k.scale), Number(c.applied)); base = target + (root === 7 ? 11 : 7); sc = root === 7 ? HP_SCALES.locrian : HP_SCALES.mixolydian; root = 1;
+    }
+    const size = Math.max(5, Number(c.type) || 5), count = size >= 13 ? 7 : size >= 11 ? 6 : size >= 9 ? 5 : size >= 7 ? 4 : 3;
+    const steps = []; for (let i = 0; i < count; i++) steps.push(hpDeg(sc, root + 2 * i) - hpDeg(sc, root));
+    const sus = (c.suspensions || [])[0]; if (sus) steps[1] = sus == 4 || sus === 'sus4' || sus === 4 ? hpDeg(sc, root + 3) - hpDeg(sc, root) : hpDeg(sc, root + 1) - hpDeg(sc, root);
+    let pcs = steps.map(x => x);
+    (c.adds || []).forEach(a => { const nn = Math.abs(parseInt(a && a.degree !== undefined ? a.degree : a, 10)); if (nn) pcs.push(hpDeg(sc, root + nn - 1) - hpDeg(sc, root) + (nn > 7 ? 0 : 0)); });
+    (c.omits || []).forEach(a => { const nn = parseInt(a && a.degree !== undefined ? a.degree : a, 10); if (nn === 3) pcs = pcs.filter((_, i) => i !== 1); if (nn === 5) pcs = pcs.filter((_, i) => i !== 2); });
+    let notes = pcs.map(x => 48 + tonic + base + x).sort((a, b) => a - b);
+    while (notes[0] >= 54) notes = notes.map(x => x - 12);
+    for (let i = 0; i < (c.inversion || 0) && i < notes.length - 1; i++) notes.push(notes.shift() + 12);
+    // chords are read one per count, so an off-beat start (an anticipation) moves to the count it leads into
+    const b0 = Math.round(c.beat), b1 = Math.max(b0 + 1, Math.round(c.beat + c.duration));
+    const t = tk(b0), d = (b1 - b0) * PPQ;
+    notes.forEach(m => chordNotes.push({ t, d, m, v: 0.7 }));
+    let bm = Math.min(...notes); while (bm >= 48) bm -= 12; while (bm < 36) bm += 12;
+    bassNotes.push({ t, d, m: bm, v: 0.8 });
+  });
+  if (!chordNotes.length) return { error: "That Hookpad file has no chords in it." };
+  const metersIn = (proj.meters && proj.meters.length ? proj.meters : [{ beat: 1, numBeats: 4, beatUnit: 1 }]).slice().sort((a, b) => a.beat - b.beat);
+  const sigs = metersIn.map(m => { const u = Number(m.beatUnit) || 1; return { t: tk(m.beat), num: m.numBeats, den: u === 1 ? 4 : u === 0.5 ? 8 : u === 2 ? 2 : 4 }; });
+  const tempos = (proj.tempos && proj.tempos.length ? proj.tempos : [{ beat: 1, bpm: 120 }]).map(x => ({ t: tk(x.beat), bpm: x.bpm }));
+  const markers = (proj.sections || []).map(x => ({ t: tk(x.beat || 1), text: String(x.name || x.text || x.title || '') })).filter(x => x.text);
+  const last = Math.max(...chordNotes.map(n => n.t + n.d), ...melody.map(n => n.t + n.d));
+  const endT = Math.max(tk(proj.endBeat || 0), last);
+  const bars = buildBars(PPQ, sigs, tempos, markers, endT);
+  const srt = a => a.sort((x, y) => x.t - y.t || x.m - y.m);
+  const tracks = [{ name: 'Chords', kind: 'keys', program: 0, notes: srt(chordNotes) }, { name: 'Bass (chord roots)', kind: 'bass', program: 33, notes: srt(bassNotes) }];
+  if (melody.length) tracks.push({ name: 'Melody', kind: 'other', program: 0, notes: srt(melody) });
+  return { title: '', artist: '', ppq: PPQ, bars, tracks };
+}
+
 // how chordal a track is (share of its attacks that sound 3 or more notes together) and how many attacks it has
 function trackStats(song, tr) {
   const win = song.ppq / 16; let on = 0, chordal = 0, i = 0; const n = tr.notes;
@@ -132,7 +210,7 @@ function trackStats(song, tr) {
 }
 function autoSelect(song) {
   const info = song.tracks.map((tr, i) => Object.assign({ i }, trackStats(song, tr)));
-  const cand = info.filter(x => song.tracks[x.i].kind !== 'drums' && x.notes >= 4);
+  const cand = info.filter(x => song.tracks[x.i].kind !== 'drums' && x.notes >= 3);
   let bass = cand.filter(x => song.tracks[x.i].kind === 'bass').sort((a, b) => b.notes - a.notes)[0];
   if (!bass) bass = cand.filter(x => x.median < 50 && x.chordal < 0.2 && song.tracks[x.i].kind !== 'keys').sort((a, b) => a.median - b.median)[0];
   let chords = cand.filter(x => (!bass || x.i !== bass.i) && song.tracks[x.i].kind !== 'bass' && x.chordal >= 0.25).sort((a, b) => b.chordal * b.attacks - a.chordal * a.attacks).slice(0, 3);
@@ -269,4 +347,4 @@ function transcribe(song, opt, lib) {
   const seen = new Map(); uniq.forEach(u => { if (names.get(u.p.name) > 1) { const k = (seen.get(u.p.name) || 0) + 1; seen.set(u.p.name, k); if (k > 1) u.p.name += ' ' + k; } });
   return { parts: parts.map(x => ({ name: x.u.p.name, times: x.times, p: x.u.p })), progs: [...uniq.values()].map(u => u.p) };
 }
-if (typeof module !== 'undefined') module.exports = { midiParse, gpToSong, trackStats, autoSelect, transcribe, buildBars };
+if (typeof module !== 'undefined') module.exports = { zipEntries, zipRead, hookpadToSong, midiParse, gpToSong, trackStats, autoSelect, transcribe, buildBars };

@@ -128,6 +128,10 @@ Explain changes in plain words, never ask him to run commands, and push the chan
   note keeps ringing), runs of equal chords become chips (bars or counts), `autoVoice` voices them with voice leading and the bass note in
   the left hand, and the band's rhythm becomes the bar pattern (B chord+bass, R chords, L bass, - rest). Identical sections share one
   progression and are chained as a song. "Add" makes a folder named after the file, the progressions and a song. Test: `node tests/pianoimport.test.js`.
+  Hookpad (`.hookpad` = zip with `project.json`; found by its zip entry, so .gp files, also zips, still go to alphaTab): `zipEntries`/`zipRead` (browser
+  `DecompressionStream`, Node zlib) and `hookpadToSong(project)` turn scale-degree melody + chords (root degree, type 5/7/9/11/13, inversion,
+  borrowed mode, applied, adds/omits/sus) into a song with Chords, Bass (chord roots) and Melody tracks. Chord starts/ends snap to whole counts
+  (off-beat anticipations move to the next count). Tested with his "Everything in its Right Place" (C phrygian, 123 bpm, pickup bar 2/4).
   Not copied back to `src/` yet: Diego has to approve it first.
 - Tremolo bar (sandbox): a progression may carry `wb` (same length as `pat`; '-' none, 'v' scoop = starts down and comes back
   within ~⅓ count, 'd' dip and back, 'w' dive and hold) and `wbDepth` in half steps (1-6). Editor: "Tremolo bar" depth menu

@@ -576,8 +576,8 @@ footer { display: none; }
       <div class="arr-now" id="arr-now"></div>
     </section>
     <section class="panel area-import" data-page="import" aria-label="Import">
-      <h2>Import a MIDI or Guitar Pro file</h2>
-      <div class="hint">Open a .mid or a Guitar Pro tab. Chord Lab reads the guitar and bass and writes them for piano: the chords in the right hand, the bass note in the left, and the band's rhythm as the pattern. Each section becomes a progression and the whole thing becomes a song.</div>
+      <h2>Import a MIDI, Guitar Pro or Hookpad file</h2>
+      <div class="hint">Open a .mid, a Guitar Pro tab or a Hookpad song. Chord Lab reads the guitar and bass (for Hookpad, its chords and chord roots) and writes them for piano: the chords in the right hand, the bass note in the left, and the band's rhythm as the pattern. Each section becomes a progression and the whole thing becomes a song.</div>
       <div class="rowflex"><button class="btn primary" type="button" id="imp-pick">Open a file…</button><input type="file" id="imp-file" hidden><span class="status" id="imp-msg" aria-live="polite"></span></div>
       <div class="gp-in" id="imp-box" hidden>
         <div class="gp-head"><b id="imp-title"></b><span class="muted" id="imp-info"></span></div>
@@ -1686,7 +1686,9 @@ $('imp-file').addEventListener('change', async e => {
   let song;
   try {
     const buf = new Uint8Array(await f.arrayBuffer());
+    const hp = buf.length > 4 && buf[0] === 0x50 && buf[1] === 0x4b ? zipEntries(buf).find(x => x.name === 'project.json') : null;
     if (buf.length > 4 && String.fromCharCode(buf[0], buf[1], buf[2], buf[3]) === 'MThd') song = midiParse(buf);
+    else if (hp) song = hookpadToSong(JSON.parse(new TextDecoder().decode(await zipRead(buf, hp))));
     else {
       try { await loadAlphaTab(); } catch (err) { msg.textContent = "The Guitar Pro reader didn't load. Check your connection and try again."; return; }
       let score; try { score = window.alphaTab.importer.ScoreLoader.loadScoreFromBytes(buf, new window.alphaTab.Settings()); } catch (err) { msg.textContent = "That doesn't look like a MIDI or Guitar Pro file."; return; }
